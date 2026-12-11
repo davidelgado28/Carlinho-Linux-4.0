@@ -1,4 +1,4 @@
-name: Build Carlinho-OS
+name: Build CarlinhoOS
 
 on:
   push:
@@ -10,59 +10,74 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
+    name: Build ${{ matrix.edition }}
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        edition:
+          - golden
+          - diamond
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install build and emulation tools
+      - name: Install live-image tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-multilib nasm grub-pc-bin grub-common xorriso mtools qemu-system-x86
+          sudo apt-get install -y live-build debootstrap squashfs-tools xorriso mtools \
+            debian-archive-keyring dosfstools syslinux-common syslinux-utils isolinux grub-pc-bin \
+            grub-efi-amd64-bin qemu-system-x86
 
-      - name: Build bootable ISO
-        run: make CROSS= clean iso
+      - name: Build bootable USB image
+        run: sudo bash scripts/build-iso.sh "${{ matrix.edition }}"
 
-      - name: Verify the kernel booted in QEMU
+      - name: Verify the image boots in QEMU
         shell: bash
         run: |
-          set -o pipefail
-          {
-            sleep 5
-            printf 'sendkey l\n'
-            sleep 0.2
-            printf 'sendkey s\n'
-            sleep 0.2
-            printf 'sendkey ret\n'
-            sleep 1
-            printf 'quit\n'
-          } | timeout 20s qemu-system-i386 -cdrom build/carlinho.iso -display none -serial file:build/qemu.log -monitor stdio -no-reboot -no-shutdown
-          grep -F "Carlinho-OS boot OK" build/qemu.log
-          grep -F "GRAPHICAL FRAMEBUFFER ACTIVE" build/qemu.log
-          grep -F "Digite help" build/qemu.log
-          grep -F "README.txt" build/qemu.log
+          set +e
+          timeout --signal=TERM 90s qemu-system-x86_64 \
+            -machine accel=tcg -m 2048 -cdrom "build/${{ matrix.edition }}/CarlinhoOS-${{ matrix.edition }}-amd64.iso" \
+            -boot d -display none -monitor none -serial "file:build/${{ matrix.edition }}-qemu.log" -no-reboot
+          status=$?
+          set -e
+          if [ "$status" -ne 124 ]; then
+            echo "QEMU exited before the live system finished its boot window (status $status)." >&2
+            exit 1
+          fi
+          grep -F "Linux version" "build/${{ matrix.edition }}-qemu.log"
+          grep -Fi "graphical.target" "build/${{ matrix.edition }}-qemu.log"
+          grep -F "lightdm.service" "build/${{ matrix.edition }}-qemu.log"
 
-      - name: Create checksum
-        run: cd build && sha256sum carlinho.iso > carlinho.iso.sha256
-
-      - name: Upload ISO artifact
+      - name: Upload ISO and checksum
         uses: actions/upload-artifact@v4
         with:
-          name: carlinho-os-${{ github.sha }}
+          name: carlinhoos-${{ matrix.edition }}-amd64
           path: |
-            build/carlinho.iso
-            build/carlinho.iso.sha256
+            build/${{ matrix.edition }}/CarlinhoOS-${{ matrix.edition }}-amd64.iso
+            build/${{ matrix.edition }}/CarlinhoOS-${{ matrix.edition }}-amd64.iso.sha256
           compression-level: 0
           retention-days: 30
 
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download both editions
+        uses: actions/download-artifact@v4
+        with:
+          pattern: carlinhoos-*-amd64
+          path: release-assets
+          merge-multiple: true
+
       - name: Publish tagged release
-        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            build/carlinho.iso
-            build/carlinho.iso.sha256
+          files: release-assets/*

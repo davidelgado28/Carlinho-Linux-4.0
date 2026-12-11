@@ -1,0 +1,35 @@
+#!/bin/sh
+set -eu
+
+edition="$(cat /etc/carlinho-edition)"
+
+case "$edition" in
+    Golden|Diamond) ;;
+    *)
+        printf 'Unknown CarlinhoOS edition: %s\n' "$edition" >&2
+        exit 1
+        ;;
+esac
+
+printf 'CarlinhoOS %s Live\n' "$edition" > /etc/issue
+printf 'Welcome to CarlinhoOS %s. This live session runs from removable media.\n' \
+    "$edition" > /etc/motd
+
+sed -i 's/^# *pt_BR.UTF-8 UTF-8/pt_BR.UTF-8 UTF-8/' /etc/locale.gen
+locale-gen pt_BR.UTF-8
+printf 'LANG=pt_BR.UTF-8\n' > /etc/default/locale
+
+install -d -m 0755 /usr/lib/firefox-esr/distribution
+cat > /usr/lib/firefox-esr/distribution/policies.json <<'EOF'
+{
+  "policies": {
+    "Homepage": {
+      "URL": "https://duckduckgo.com/",
+      "StartPage": "homepage"
+    },
+    "SearchEngines": {
+      "Default": "DuckDuckGo"
+    }
+  }
+}
+EOF
