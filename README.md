@@ -1,30 +1,39 @@
-# Carlinho-OS
+# CarlinhoOS
 
-Carlinho-OS is an experimental 32-bit x86 operating system built from a freestanding C kernel and NASM assembly. GRUB loads the kernel using the Multiboot2 protocol and requests an 800x600x32 framebuffer. The project is separate from Carlinho WebOS: its browser applications do not run inside this kernel.
+CarlinhoOS is a Debian Live system designed to boot from a USB drive. Its live-image layout follows the same broad approach used by MiniOS: a Linux kernel, a compressed read-only root filesystem, and optional writable persistence. The images are built with Debian `live-build`; this project does not include or redistribute MiniOS build scripts.
 
-The kernel initializes its own GDT and IDT, remaps the PIC, configures the PIT, handles a PS/2 keyboard and mouse, and draws a desktop inspired by Carlinho WebOS, including its wallpaper, desktop icons, glass-style dock, Start menu, and draggable, resizable, minimizable, and maximizable app windows. Notes can be edited and saved to the in-memory filesystem; the Terminal runs the shell. Browser and Music have native placeholder screens because networking and audio playback are not implemented.
+There are exactly two editions, both with the same simple Xfce desktop:
 
-The shell supports `ls` (`-a`, `-l`, and paths), `pwd`, `cd`, `cat`, `echo` (including `>` and `>>`), `touch`, `mkdir` (`-p`), `rm` (`-r`), `rmdir`, `cp`, `mv`, `wc`, `head`, `tail`, `grep`, `history`, `uname`, `whoami`, `hostname`, `uptime`, `clear`, `help`, `man`, `reboot`, and `halt`. Its small filesystem is volatile RAM storage. It is not Linux and cannot run every Linux command or Linux binary: processes, a disk filesystem, pipes, permissions, and POSIX compatibility are not implemented.
+| Edition | Includes |
+| --- | --- |
+| **Carlinho Golden** | Everyday desktop, Firefox ESR, file manager, text editor, terminal, and network tools |
+| **Carlinho Diamond** | Golden plus Geany, Git, C/C++ build tools, CMake, GDB, Python, and Node.js |
 
-<img width="798" height="593" alt="image" src="https://github.com/user-attachments/assets/057efe9e-f4b5-4601-bbed-4fab248eb1f9" />
+Firefox ESR opens DuckDuckGo by default and uses it as the default search engine. The live session uses Portuguese (Brazil) and the Brazilian keyboard layout. Both editions target 64-bit x86 PCs and include firmware packages for common hardware.
 
+## Build
 
-## Build requirements
-
-Install NASM, GRUB utilities, xorriso, and an i686-elf cross-compiler. GNU Make uses `i686-elf-gcc` by default. On Debian or Ubuntu, the required GRUB and ISO packages are `grub-pc-bin`, `grub-common`, `xorriso`, and `mtools`.
-
-To build the kernel and ISO:
-
-```sh
-make
-```
-
-The resulting image is `build/carlinho.iso`. To build with another GCC-compatible 32-bit compiler, set `CROSS` to its tool prefix. For example, `make CROSS=` uses the system `gcc` with `-m32`.
-
-## Run in QEMU
+Build on Debian or Ubuntu with root privileges, internet access, and about 20 GB of free space. Install `live-build`, `debootstrap`, `squashfs-tools`, `xorriso`, `mtools`, `syslinux-common`, `isolinux`, `grub-pc-bin`, `grub-efi-amd64-bin`, and QEMU.
 
 ```sh
-qemu-system-i386 -cdrom build/carlinho.iso
+sudo make golden
+sudo make diamond
 ```
 
-The GitHub Actions workflow builds the ISO on every push and pull request, boots it in headless QEMU, checks that the graphical framebuffer starts and that `ls` prints the initial file, and uploads the ISO and SHA-256 checksum as an artifact. Pushing a `v*` tag also publishes both files as a GitHub Release.
+The hybrid ISO images and SHA-256 files are written to `build/golden/` and `build/diamond/`. `sudo make` builds both editions. GitHub Actions builds and boots both images in QEMU on pushes and pull requests; a `v*` tag publishes both images as a release.
+
+## Run from USB
+
+Write the ISO to a USB drive with a USB imaging tool such as Rufus or balenaEtcher, then select that drive in the computer's boot menu. Writing an image erases the selected USB drive; verify the target carefully. The image supports BIOS and UEFI boot.
+
+The live system runs without installing to the computer's internal disk. Changes are temporary by default. To keep them between boots, create an ext4 persistence partition on the USB drive, label it `CARLINHO`, and put `/ union` in a file named `persistence.conf` at that partition's root.
+
+To try an image in QEMU:
+
+```sh
+qemu-system-x86_64 -m 2048 -cdrom build/golden/CarlinhoOS-golden-amd64.iso
+```
+
+## Relationship to MiniOS
+
+MiniOS was the reference for the live-USB approach and compressed live filesystem. CarlinhoOS is an independent Debian Live configuration and is not an official MiniOS edition or affiliated with the MiniOS project. It uses Debian's live-build tools and packages, each under their respective licenses.
