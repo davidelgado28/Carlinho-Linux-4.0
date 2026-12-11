@@ -67,7 +67,6 @@ lb config \
     --security false \
     --archive-areas "main contrib non-free non-free-firmware" \
     --bootappend-live "boot=live components username=carlinho hostname=carlinho persistence persistence-label=CARLINHO locales=pt_BR.UTF-8 keyboard-layouts=br console=tty0 console=ttyS0,115200n8 systemd.show_status=1" \
-    --debian-installer none \
     --firmware-chroot true \
     --checksums sha256 \
     --iso-application "CarlinhoOS $edition_title" \
