@@ -51,9 +51,17 @@ chmod +x "$work_dir/config/hooks/live/0100-carlinho-branding.hook.chroot"
 
 cd "$work_dir"
 lb config \
+    --ignore-system-defaults \
+    --mode debian \
     --distribution trixie \
     --architecture amd64 \
     --binary-image iso-hybrid \
+    --mirror-bootstrap https://deb.debian.org/debian \
+    --mirror-chroot https://deb.debian.org/debian \
+    --mirror-chroot-security https://security.debian.org/debian-security \
+    --mirror-binary https://deb.debian.org/debian \
+    --mirror-binary-security https://security.debian.org/debian-security \
+    --keyring-packages debian-archive-keyring \
     --archive-areas "main contrib non-free non-free-firmware" \
     --bootappend-live "boot=live components username=carlinho hostname=carlinho persistence persistence-label=CARLINHO locales=pt_BR.UTF-8 keyboard-layouts=br console=tty0 console=ttyS0,115200n8 systemd.show_status=1" \
     --debian-installer none \

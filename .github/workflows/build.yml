@@ -30,7 +30,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y live-build debootstrap squashfs-tools xorriso mtools \
-            dosfstools syslinux-common syslinux-utils isolinux grub-pc-bin \
+            debian-archive-keyring dosfstools syslinux-common syslinux-utils isolinux grub-pc-bin \
             grub-efi-amd64-bin qemu-system-x86
 
       - name: Build bootable USB image
